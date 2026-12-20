@@ -2,30 +2,26 @@
 #include <BLEServer.h>
 #include <BLEUtils.h>
 
-#define SLAVE_NAME "BLE_SLAVE_2"
 #define LED_PIN 23
 
-#define SERVICE_UUID "12345678-1234-1234-1234-123456789000"
-#define CHARACTERISTIC_UUID "12345678-1234-1234-1234-123456789001"
+#define SERVICE_UUID "f64eb388-230b-4b56-8882-aaadee8c9714"
+#define CHARACTERISTIC_UUID "75e30884-d4e2-4354-8f63-0dd187996abc"
 
 class CommandCallback : public BLECharacteristicCallbacks {
-  void onWrite(BLECharacteristic *characteristic) override {
-    std::string value = characteristic->getValue();
-    String command = String(value.c_str());
+  void onWrite(BLECharacteristic *pCharacteristic) override {
+    String command = String(pCharacteristic->getValue().c_str());
+    command.trim();
 
-    Serial.print("Received command: ");
+    Serial.print("Received: ");
     Serial.println(command);
 
     if (command == "ON") {
       digitalWrite(LED_PIN, HIGH);
-      Serial.println("Slave 2 LED: ON");
+      Serial.println("SLAVE 2 LED ON");
     }
     else if (command == "OFF") {
       digitalWrite(LED_PIN, LOW);
-      Serial.println("Slave 2 LED: OFF");
-    }
-    else {
-      Serial.println("Unknown command");
+      Serial.println("SLAVE 2 LED OFF");
     }
   }
 };
@@ -36,7 +32,7 @@ void setup() {
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
 
-  BLEDevice::init(SLAVE_NAME);
+  BLEDevice::init("BLE_SLAVE_2");
 
   BLEServer *server = BLEDevice::createServer();
   BLEService *service = server->createService(SERVICE_UUID);
@@ -44,12 +40,11 @@ void setup() {
   BLECharacteristic *characteristic =
     service->createCharacteristic(
       CHARACTERISTIC_UUID,
-      BLECharacteristic::PROPERTY_READ |
-      BLECharacteristic::PROPERTY_WRITE
+      BLECharacteristic::PROPERTY_WRITE |
+      BLECharacteristic::PROPERTY_WRITE_NR
     );
 
   characteristic->setCallbacks(new CommandCallback());
-  characteristic->setValue("Ready");
 
   service->start();
 
@@ -59,11 +54,8 @@ void setup() {
 
   BLEDevice::startAdvertising();
 
-  Serial.println("==========================");
-  Serial.println("BLE SLAVE 2 STARTED");
-  Serial.println("Device: BLE_SLAVE_2");
+  Serial.println("SLAVE 2 READY");
   Serial.println("Waiting for Master...");
-  Serial.println("==========================");
 }
 
 void loop() {

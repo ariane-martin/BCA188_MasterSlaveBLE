@@ -1,99 +1,106 @@
 #include <BLEDevice.h>
+#include <BLEClient.h>
 #include <BLEUtils.h>
 #include <BLEScan.h>
-#include <BLEClient.h>
-#include <string.h>
+#include <BLEAdvertisedDevice.h>
 
 #define BUTTON_PIN 18
 
-#define SERVICE_UUID "12345678-1234-1234-1234-123456789000"
-#define CHARACTERISTIC_UUID "12345678-1234-1234-1234-123456789001"
-
-// Replace these with the actual MAC addresses
-// obtained from your two Slave ESP32 boards.
-
-#define SLAVE1_MAC "REPLACE_WITH_SLAVE_1_MAC"
-#define SLAVE2_MAC "REPLACE_WITH_SLAVE_2_MAC"
+#define SERVICE_UUID "f64eb388-230b-4b56-8882-aaadee8c9714"
+#define CHARACTERISTIC_UUID "75e30884-d4e2-4354-8f63-0dd187996abc"
 
 bool ledState = false;
+bool lastButtonState = HIGH;
 
-void scanDevices() {
-  Serial.println("\nScanning for BLE devices...");
+BLEUUID serviceUUID(SERVICE_UUID);
+BLEUUID characteristicUUID(CHARACTERISTIC_UUID);
+
+bool sendCommandToSlave(const char *slaveName, String command) {
+  Serial.println();
+  Serial.print("Searching for ");
+  Serial.println(slaveName);
 
   BLEScan *scan = BLEDevice::getScan();
   scan->setActiveScan(true);
+  scan->setInterval(100);
+  scan->setWindow(99);
 
-  BLEScanResults results = scan->start(5, false);
+  BLEScanResults* results = scan->start(5, false);
 
-  Serial.print("Devices found: ");
-  Serial.println(results.getCount());
+  BLEAdvertisedDevice *target = nullptr;
 
-  for (int i = 0; i < results.getCount(); i++) {
-    BLEAdvertisedDevice device = results.getDevice(i);
+  for (int i = 0; i < results->getCount(); i++) {
+    BLEAdvertisedDevice device = results->getDevice(i);
 
-    Serial.print("Device: ");
-    Serial.print(device.getName().c_str());
+    if (device.getName() == slaveName &&
+        device.haveServiceUUID() &&
+        device.isAdvertisingService(serviceUUID)) {
 
-    Serial.print(" | Address: ");
-    Serial.println(device.getAddress().toString().c_str());
+      target = new BLEAdvertisedDevice(device);
+      break;
+    }
   }
 
   scan->clearResults();
-}
 
-bool sendCommand(
-  const char *macAddress,
-  const char *command,
-  const char *slaveName
-) {
-  Serial.print("\nConnecting to ");
+  if (target == nullptr) {
+    Serial.print("Could not find ");
+    Serial.println(slaveName);
+    return false;
+  }
+
+  Serial.print("Found ");
   Serial.println(slaveName);
 
   BLEClient *client = BLEDevice::createClient();
 
-  if (!client->connect(BLEAddress(macAddress))) {
+  Serial.println("Connecting...");
+
+  if (!client->connect(target)) {
     Serial.println("Connection failed!");
+    delete target;
     delete client;
     return false;
   }
 
   Serial.println("Connected!");
 
-  BLERemoteService *service =
-    client->getService(BLEUUID(SERVICE_UUID));
+  BLERemoteService *service = client->getService(serviceUUID);
 
   if (service == nullptr) {
     Serial.println("Service not found!");
     client->disconnect();
+    delete target;
     delete client;
     return false;
   }
 
   BLERemoteCharacteristic *characteristic =
-    service->getCharacteristic(BLEUUID(CHARACTERISTIC_UUID));
+    service->getCharacteristic(characteristicUUID);
 
   if (characteristic == nullptr) {
     Serial.println("Characteristic not found!");
     client->disconnect();
+    delete target;
     delete client;
     return false;
   }
 
   characteristic->writeValue(
-    (uint8_t *)command,
-    strlen(command),
+    (uint8_t *)command.c_str(),
+    command.length(),
     true
   );
 
+  Serial.print("Command sent to ");
   Serial.print(slaveName);
-  Serial.print(" received command: ");
+  Serial.print(": ");
   Serial.println(command);
 
   client->disconnect();
-  delete client;
 
-  Serial.print(slaveName);
-  Serial.println(" disconnected.");
+  delete target;
+  delete client;
 
   return true;
 }
@@ -105,50 +112,36 @@ void setup() {
 
   BLEDevice::init("BLE_MASTER");
 
-  Serial.println("==========================");
-  Serial.println("BLE MASTER STARTED");
-  Serial.println("==========================");
-
-  scanDevices();
-
-  Serial.println("\nMaster is ready.");
-  Serial.println("Press the button to toggle both LEDs.");
+  Serial.println("MASTER READY");
+  Serial.println("Press button to control both Slaves.");
 }
 
 void loop() {
-  static bool lastButtonState = HIGH;
-  static unsigned long lastDebounceTime = 0;
+  bool buttonState = digitalRead(BUTTON_PIN);
 
-  bool reading = digitalRead(BUTTON_PIN);
+  if (lastButtonState == HIGH && buttonState == LOW) {
+    delay(40);
 
-  if (reading != lastButtonState) {
-    lastDebounceTime = millis();
-  }
-
-  if (millis() - lastDebounceTime > 50) {
-    static bool buttonHandled = false;
-
-    if (reading == LOW && !buttonHandled) {
-      buttonHandled = true;
-
+    if (digitalRead(BUTTON_PIN) == LOW) {
       ledState = !ledState;
 
-      const char *command = ledState ? "ON" : "OFF";
+      String command = ledState ? "ON" : "OFF";
 
-      Serial.println("\n==========================");
+      Serial.println("======================");
       Serial.print("MASTER COMMAND: ");
       Serial.println(command);
-      Serial.println("==========================");
 
-      sendCommand(SLAVE1_MAC, command, "SLAVE 1");
-      sendCommand(SLAVE2_MAC, command, "SLAVE 2");
-    }
+      sendCommandToSlave("BLE_SLAVE_1", command);
+      sendCommandToSlave("BLE_SLAVE_2", command);
 
-    if (reading == HIGH) {
-      buttonHandled = false;
+      Serial.println("======================");
+
+      while (digitalRead(BUTTON_PIN) == LOW) {
+        delay(10);
+      }
     }
   }
 
-  lastButtonState = reading;
+  lastButtonState = buttonState;
   delay(10);
 }
