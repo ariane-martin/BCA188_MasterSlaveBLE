@@ -258,7 +258,7 @@ Overall, this activity demonstrated how Bluetooth Low Energy can be used to coor
 ## Project Links
 
 - **GitHub Repository:** [BCA188_MasterSlaveBLE](https://github.com/ariane-martin/BCA188_MasterSlaveBLE)
-- **Video Documentation:** [Laboratory 7 – Google Drive](https://drive.google.com/drive/folders/1Q4-Jye4X3AW1piZuGvTHAlWnKkvxEFPj?usp=drive_link)
+- **Video Documentation:** [Laboratory 7 – Google Drive](https://drive.google.com/file/d/11IhnC_dYnwRUpkqSiRy2YC4GGOtpGGrm/view?usp=drive_link)
 
 **Submitted by:** Ariane L. Martin  
 **Course:** BCA188  
