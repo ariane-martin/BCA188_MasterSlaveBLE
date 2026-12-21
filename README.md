@@ -218,7 +218,7 @@ Serial Monitor screenshots should document the following:
 
 The video documentation of the laboratory activity is available through the following Google Drive folder:
 
-**[View Laboratory 7 Video Documentation](https://drive.google.com/drive/folders/1Q4-Jye4X3AW1piZuGvTHAlWnKkvxEFPj?usp=drive_link)**
+**[View Laboratory 7 Video Documentation](https://drive.google.com/file/d/11IhnC_dYnwRUpkqSiRy2YC4GGOtpGGrm/view?usp=drive_link)**
 
 The folder contains the video documentation demonstrating the Master-Slave system.
 
